@@ -23,7 +23,14 @@ struct VistaBloqueo: View {
                     Text("\(porcentaje)%").font(.system(.headline, design: .rounded)).monospacedDigit()
                 }
                 .widgetAccentable()
-                ProgressView(value: Double(porcentaje), total: 100).progressViewStyle(.linear)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.primary.opacity(0.25))
+                        Capsule().fill(.primary).frame(width: geo.size.width * CGFloat(porcentaje) / 100)
+                    }
+                }
+                .frame(height: 6)
+                .widgetAccentable()
                 Label(datos.racha > 0 ? textoRacha : "\(datos.cumplidos) de \(datos.habitos.count) cumplidos",
                       systemImage: datos.racha > 0 ? "flame.fill" : "circle.bottomhalf.filled")
                     .font(.system(.caption, design: .rounded))
