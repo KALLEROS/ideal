@@ -32,18 +32,20 @@ Cada versión guarda sus propios datos. Para pasar de una a otra: **Ajustes → 
 - **Porcentaje del día**: el promedio de tus círculos. Una meta vale lo que llevas de ella; un límite vale completo mientras no lo pases.
 - **Día redondo**: un día con todo cumplido. En el registro se pinta de oro; un día a medias, de plata.
 - **Racha 🔥**: días redondos seguidos. Junto a "Hoy" (y en el widget) aparece el fueguito con el número. Está gris mientras hoy todavía no cumples todo, y se prende cuando lo cumples. Si un día no llegas al 100 %, vuelve a cero. Cada círculo tiene además su propia racha en Registro.
+- **Corregir un día**: en Registro toca cualquier día del calendario y usa − y + si se te olvidó marcar algo. La racha se ajusta sola.
+- **Historia**: en Registro toca un círculo para ver sus últimas 12 semanas, su mejor racha y su promedio.
 - **Malos hábitos**: cigarro, vape, mota, cerveza, whisky, vino, tragos, café, refresco, dulces, comida chatarra, redes sociales, apuestas y desvelo. Funcionan como límites.
 - **Reinicio**: el día se reinicia a las 4:00 a. m. (se cambia en Ajustes). Lo que marques antes de esa hora cuenta para el día anterior. Los días en que no abras la app quedan en ceros en el registro.
 
 ## Instalar en el iPhone (con widget)
 
-Necesitas un iPhone con **iOS 17 o más nuevo**, una PC con Windows y el cable del teléfono. Se hace una sola vez.
+Necesitas un iPhone con **iOS 17.4 o más nuevo**, una PC con Windows y el cable del teléfono. Se hace una sola vez.
 
 ### 1. Preparar la PC
 
-1. Instala **iTunes** e **iCloud** bajados directo de Apple, no los de la Microsoft Store:
-   - iTunes: https://www.apple.com/itunes/download/win64
-   - iCloud: el link está en la guía oficial de AltStore, https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows
+1. Instala **iTunes** de Apple:
+   - iTunes: https://www.apple.com/itunes/download/win64 (iCloud ya no hace falta)
+   - Guía oficial de AltStore: https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows
 2. Baja **AltServer** desde https://altstore.io (el botón de Windows), descomprime y corre `Setup.exe`.
 3. Busca "AltServer" en el menú de inicio y ábrelo **como administrador**. Queda un ícono junto al reloj.
 
@@ -71,6 +73,8 @@ Necesitas un iPhone con **iOS 17 o más nuevo**, una PC con Windows y el cable d
 4. Busca **Ideal**, desliza hasta el tamaño grande y toca **Agregar widget**.
 
 Cada toque en el widget avanza un círculo sin abrir la app. La flecha de arriba a la derecha deshace el último toque. Los círculos salen en el orden de la pestaña Círculos (hasta 20 en el grande, 10 en el mediano y 4 en el chico).
+
+También hay uno para la **pantalla bloqueada** con tu avance y tu racha: mantenla presionada, toca **Personalizar** y agrega Ideal.
 
 ### Cada 7 días
 

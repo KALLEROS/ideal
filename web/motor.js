@@ -161,6 +161,20 @@
     estado.hoy.toques = estado.hoy.toques.filter(function (x) { return x !== id; });
     return true;
   }
+  // Corrige un día ya guardado en el registro: suma o quita un paso a un círculo. Devuelve true si cambió algo.
+  function corregirDia(estado, dia, id, delta) {
+    var guardado = estado.historial[dia];
+    if (!guardado) return false;
+    for (var i = 0; i < guardado.h.length; i++) {
+      var it = guardado.h[i];
+      if (it.id !== id) continue;
+      var c = Math.max(0, Math.min(it.t === 'limite' ? MAX_CUENTA : it.p, it.c + delta));
+      if (c === it.c) return false;
+      it.c = c;
+      return true;
+    }
+    return false;
+  }
   // Quita de hoy lo que ya no corresponde a ningún círculo (por ejemplo, al borrar uno).
   function limpiarHoy(estado) {
     var vivos = {};
@@ -175,7 +189,7 @@
     cuentaEn: cuentaEn, buscar: buscar, valor: valor, cumplimiento: cumplimiento, excedido: excedido,
     puntaje: puntaje, redondo: redondo, cumplido: cumplido, racha: racha, rachaCirculo: rachaCirculo, hoyNuevo: hoyNuevo, foto: foto, fotoDeHoy: fotoDeHoy,
     ponerAlDia: ponerAlDia, tocar: tocar, deshacer: deshacer, quitarUno: quitarUno,
-    reiniciarCirculo: reiniciarCirculo, limpiarHoy: limpiarHoy
+    reiniciarCirculo: reiniciarCirculo, corregirDia: corregirDia, limpiarHoy: limpiarHoy
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Motor;
   else raiz.IdealMotor = Motor;

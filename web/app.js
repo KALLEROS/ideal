@@ -8,7 +8,7 @@
   var capas = document.getElementById('capas');
   var pestanas = document.getElementById('pestanas');
   var REPO = 'https://github.com/KALLEROS/ideal';
-  var VERSION = '1.1';
+  var VERSION = '2.0';
   var MAX_CIRCULOS = 20;
 
   var estado = { config: null, hoy: null, historial: {} };
@@ -20,8 +20,9 @@
     adelante: '<svg viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l6 6-6 6"/></svg>',
     cerrar: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg>',
     deshacer: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h8a4.5 4.5 0 0 1 0 9H7"/><path d="M6.5 3.5L3 7l3.5 3.5"/></svg>',
-    sube: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 9l4.5-4.5L11.500 9"/></svg>',
-    baja: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5l4.5 4.5L11.5 5"/></svg>'
+    asa: '<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h12M3 12h12"/></svg>',
+    menos: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 7h10"/></svg>',
+    mas: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 7h10M7 2v10"/></svg>'
   };
 
   // ---------- Utilidades ----------
@@ -59,6 +60,9 @@
     setTimeout(function () { el.classList.remove(clase); }, ms || 500);
   }
 
+  function mayuscula(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function sinMovimiento() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
   // ---------- La moneda ----------
   function clasesMoneda(tipo, pasos, c) {
     var v = M.valor(tipo, pasos, c), k = '';
@@ -88,33 +92,75 @@
 
   // ---------- Hojas ----------
   // Abre un panel desde abajo. "alClic" recibe (accion, elemento, evento) de lo que tenga data-accion.
+  // Se cierra con la X, tocando afuera, con Escape o jalando la cabeza hacia abajo.
+  var abiertas = [];
   function abrirHoja(o) {
     var velo = document.createElement('div');
     velo.className = 'velo';
-    velo.innerHTML = '<div class="hoja' + (o.alta ? ' alta' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(o.titulo) + '">' +
+    velo.innerHTML = '<div class="hoja' + (o.alta ? ' alta' : '') + '" role="dialog" aria-modal="true" tabindex="-1" aria-label="' + esc(o.titulo) + '">' +
       '<div class="hoja-cabeza"><h2>' + esc(o.titulo) + '</h2><button type="button" class="cerrar" data-accion="cerrar" aria-label="Cerrar">' + I.cerrar + '</button></div>' +
       '<div class="hoja-cuerpo"></div></div>';
-    var cuerpo = velo.querySelector('.hoja-cuerpo');
+    var panel = velo.firstChild, cuerpo = velo.querySelector('.hoja-cuerpo'), cabeza = velo.querySelector('.hoja-cabeza');
+    var antes = document.activeElement;
     var hoja = {
       el: velo, cuerpo: cuerpo, cerrada: false,
       pintar: function (html) { cuerpo.innerHTML = html; },
       cerrar: function () {
         if (hoja.cerrada) return;
-        hoja.cerrada = true; velo.remove();
+        hoja.cerrada = true;
+        abiertas.splice(abiertas.indexOf(hoja), 1);
+        if (sinMovimiento()) velo.remove();
+        else { velo.classList.add('sale'); setTimeout(function () { velo.remove(); }, 240); }
+        if (antes && antes.isConnected && antes.focus) antes.focus({ preventScroll: true });
         if (o.alCerrar) o.alCerrar();
       }
     };
     velo.addEventListener('click', function (e) {
+      if (hoja.cerrada) return;
       if (e.target === velo) { hoja.cerrar(); return; }
       var b = e.target.closest('[data-accion]');
       if (!b || b.disabled) return;
       if (b.dataset.accion === 'cerrar') { hoja.cerrar(); return; }
       if (o.alClic) o.alClic(b.dataset.accion, b, e);
     });
+    var jalon = null;
+    cabeza.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('button')) return;
+      jalon = { y: e.clientY, t: Date.now(), d: 0 };
+      cabeza.setPointerCapture(e.pointerId);
+      panel.style.transition = 'none';
+    });
+    cabeza.addEventListener('pointermove', function (e) {
+      if (!jalon) return;
+      jalon.d = Math.max(0, e.clientY - jalon.y);
+      panel.style.transform = 'translateY(' + jalon.d + 'px)';
+    });
+    ['pointerup', 'pointercancel'].forEach(function (t) {
+      cabeza.addEventListener(t, function () {
+        if (!jalon) return;
+        var rapido = jalon.d > 24 && jalon.d / Math.max(1, Date.now() - jalon.t) > 0.6;
+        panel.style.transition = '';
+        if (t === 'pointerup' && (jalon.d > 120 || rapido)) hoja.cerrar(); else panel.style.transform = '';
+        jalon = null;
+      });
+    });
     if (o.cuerpo) hoja.pintar(o.cuerpo);
     capas.appendChild(velo);
+    abiertas.push(hoja);
+    panel.focus({ preventScroll: true });
     return hoja;
   }
+  document.addEventListener('keydown', function (e) {
+    if (!abiertas.length) return;
+    var hoja = abiertas[abiertas.length - 1];
+    if (e.key === 'Escape') { hoja.cerrar(); return; }
+    if (e.key !== 'Tab') return;
+    // Con teclado, el foco se queda dentro del panel abierto.
+    var f = Array.prototype.filter.call(hoja.el.querySelectorAll('button, input, select, a[href]'), function (x) { return !x.disabled; });
+    var dentro = hoja.el.contains(document.activeElement);
+    if (e.shiftKey && (!dentro || document.activeElement === f[0] || document.activeElement === hoja.el.firstChild)) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && (!dentro || document.activeElement === f[f.length - 1])) { e.preventDefault(); f[0].focus(); }
+  });
   // Pregunta de sí o no. Devuelve una promesa con true o false.
   function confirmar(o) {
     return new Promise(function (resolver) {
@@ -137,8 +183,8 @@
     var sinEmpezar = !estado.config.empezado;
     pestanas.hidden = sinEmpezar;
     if (sinEmpezar) { pintarBienvenida(); return; }
-    Array.prototype.forEach.call(pestanas.querySelectorAll('button'), function (b) {
-      if (b.dataset.pestana === ui.pestana) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    Array.prototype.forEach.call(pestanas.querySelectorAll('button'), function (b, i) {
+      if (b.dataset.pestana === ui.pestana) { b.setAttribute('aria-current', 'page'); pestanas.style.setProperty('--i', i); } else b.removeAttribute('aria-current');
     });
     if (ui.pestana === 'registro') pintarRegistro();
     else if (ui.pestana === 'circulos') pintarCirculos();
@@ -147,11 +193,16 @@
   }
   pestanas.addEventListener('click', function (e) {
     var b = e.target.closest('[data-pestana]');
-    if (!b) return;
-    ui.pestana = b.dataset.pestana;
+    if (b) irA(b.dataset.pestana);
+  });
+  function irA(pestana) {
+    if (pestana === ui.pestana) { window.scrollTo({ top: 0, behavior: sinMovimiento() ? 'auto' : 'smooth' }); return; }
+    ui.pestana = pestana;
+    if (pestana === 'registro') ui.mes = null;
     pintar();
     window.scrollTo(0, 0);
-  });
+    efecto(vista, 'entra', 340);
+  }
 
   // ---------- Primera vez ----------
   function gruposHTML(elegidos, ocultos) {
@@ -209,7 +260,9 @@
     var texto;
     if (M.redondo(items)) texto = 'Día redondo. Todo cumplido.';
     else {
-      texto = 'Llevas ' + cumplidos + ' de ' + items.length + ' cumplidos';
+      var faltan = items.filter(function (it) { return !M.cumplido(it) && it.t !== 'limite'; });
+      texto = !pasados && faltan.length <= 2 ? (faltan.length === 1 ? 'Solo te falta ' : 'Solo te faltan ') + faltan.map(function (it) { return it.n; }).join(' y ')
+        : 'Llevas ' + cumplidos + ' de ' + items.length + ' cumplidos';
       if (pasados) texto += '. ' + (pasados === 1 ? 'Pasaste un límite' : 'Pasaste ' + pasados + ' límites');
     }
     return { pct: M.puntaje(items) || 0, redondo: M.redondo(items), texto: texto, cumplidos: cumplidos, total: items.length,
@@ -234,15 +287,23 @@
         '<button type="button" class="boton" data-accion="agregar">Elegir círculos</button></div>';
       return;
     }
-    var cols = hs.length <= 4 ? 2 : hs.length <= 9 ? 3 : 4;
-    var html = cabeza + '<section class="tablero" style="--cols:' + cols + '" aria-label="Tus círculos de hoy">';
-    hs.forEach(function (h) {
-      html += '<div class="celda"><button type="button" class="moneda" data-id="' + esc(h.id) + '" style="--c:' + esc(h.color) + '">' +
-        '<span class="liquido"></span><span class="emoji">' + esc(h.emoji) + '</span><span class="insignia" hidden></span></button>' +
-        '<span class="rotulo">' + esc(h.nombre) + '</span><span class="cuenta"></span></div>';
-    });
-    html += '</section><div class="bajo-tablero"><button type="button" class="pastilla" id="deshacer" data-accion="deshacer" hidden>' + I.deshacer + 'Deshacer</button></div>' +
-      '<p class="pista">Toca un círculo para avanzar. Mantenlo presionado para corregirlo.</p>';
+    // Lo que quieres cumplir y lo que quieres hacer menos van en tableros separados, con monedas del mismo tamaño.
+    function tablero(lista, titulo) {
+      if (!lista.length) return '';
+      return '<section class="tablero" style="--cols:' + cols + '" aria-label="' + esc(titulo) + '">' + lista.map(function (h) {
+        return '<div class="celda"><button type="button" class="moneda" data-id="' + esc(h.id) + '" style="--c:' + esc(h.color) + '">' +
+          '<span class="liquido"></span><span class="emoji">' + esc(h.emoji) + '</span><span class="insignia" hidden></span></button>' +
+          '<span class="rotulo">' + esc(h.nombre) + '</span><span class="cuenta"></span></div>';
+      }).join('') + '</section>';
+    }
+    var metas = hs.filter(function (h) { return h.tipo !== 'limite'; }), limites = hs.filter(function (h) { return h.tipo === 'limite'; });
+    // Las monedas van lo más grandes que se pueda sin que haya que bajar para verlas todas.
+    var cols = hs.length <= 4 ? 2 : Math.ceil(metas.length / 3) + Math.ceil(limites.length / 3) <= 3 ? 3 : 4;
+    var html = cabeza + tablero(metas, 'Tus círculos de hoy') +
+      (metas.length && limites.length ? '<h2 class="titulo-grupo">Malos hábitos</h2>' : '') + tablero(limites, 'Malos hábitos de hoy') +
+      '<div class="bajo-tablero"><button type="button" class="pastilla" id="deshacer" data-accion="deshacer" hidden>' + I.deshacer + 'Deshacer</button></div>';
+    // La pista solo sale los primeros días.
+    if (Object.keys(estado.historial).length < 3) html += '<p class="pista">Toca un círculo para avanzar. Mantenlo presionado para corregirlo.</p>';
     vista.innerHTML = html;
     refrescarHoy();
   }
@@ -305,6 +366,10 @@
       efecto(document.getElementById('moneda-dia'), 'destello', 850);
       var fu = document.getElementById('fuego');
       if (fu) efecto(fu.querySelector('.fuego'), 'prende', 1300);
+      // Todas las monedas saltan en ola, una tras otra.
+      if (!sinMovimiento()) Array.prototype.forEach.call(vista.querySelectorAll('.tablero .moneda'), function (m, i) {
+        setTimeout(function () { efecto(m, 'salta', 620); }, 160 + i * 55);
+      });
       var dias = M.racha(estado.historial, estado.hoy.dia, M.fotoDeHoy(estado)).dias;
       aviso(dias > 1 ? '🔥 ' + dias + ' días seguidos al 100%' : '🔥 Día redondo. Prendiste tu racha');
     }
@@ -314,21 +379,40 @@
     guardarHoy(); refrescarHoy();
     if (id) { efecto(monedaDe(id), 'ondea', 1900); D.vibrar('ligero'); }
   }
+  function pasosHTML(it, id) {
+    var tope = it.t === 'limite' ? M.MAX_CUENTA : it.p;
+    return '<div class="paso-a-paso"><button type="button" data-accion="menos" data-id="' + esc(id) + '" aria-label="Quitar uno a ' + esc(it.n) + '"' + (it.c <= 0 ? ' disabled' : '') + '>' + I.menos + '</button>' +
+      '<output>' + it.c + '</output><button type="button" data-accion="mas" data-id="' + esc(id) + '" aria-label="Sumar uno a ' + esc(it.n) + '"' + (it.c >= tope ? ' disabled' : '') + '>' + I.mas + '</button></div>';
+  }
+  // Al repintar un panel se conserva el botón que tenía el foco.
+  function repintarHoja(hoja, html) {
+    var f = document.activeElement, accion = f && f.dataset ? f.dataset.accion : null, id = accion ? f.dataset.id : null, y = hoja.cuerpo.scrollTop;
+    hoja.pintar(html); hoja.cuerpo.scrollTop = y;
+    if (!accion) return;
+    var b = Array.prototype.filter.call(hoja.cuerpo.querySelectorAll('[data-accion="' + accion + '"]'), function (x) { return x.dataset.id === id; })[0];
+    if (b && !b.disabled) b.focus({ preventScroll: true }); else hoja.el.firstChild.focus({ preventScroll: true });
+  }
   function abrirAcciones(id) {
     var h = M.buscar(estado, id);
     if (!h) return;
-    var c = M.cuentaEn(estado.hoy.cuentas, id);
+    function cuerpo() {
+      var c = M.cuentaEn(estado.hoy.cuentas, id);
+      return '<div class="muestra">' + monedaFija(h.emoji, h.color, h.tipo, h.pasos, c) + '<span>' + esc(textoCuenta(h.tipo, h.pasos, c)) + '</span></div>' +
+        '<div class="centro">' + pasosHTML({ n: h.nombre, t: h.tipo, p: h.pasos, c: c }, id) + '</div>' +
+        '<div class="lista"><button type="button" class="fila" data-accion="historia"><div class="texto"><b>Ver su historia</b></div>' + I.flecha + '</button>' +
+        '<button type="button" class="fila" data-accion="editar"><div class="texto"><b>Editar círculo</b></div>' + I.flecha + '</button></div>' +
+        '<button type="button" class="boton texto-peligro" data-accion="cero"' + (c ? '' : ' disabled') + '>Dejarlo en ceros</button>';
+    }
     var hoja = abrirHoja({
-      titulo: h.emoji + ' ' + h.nombre,
-      cuerpo: '<p>' + esc(c ? 'Hoy: ' + textoCuenta(h.tipo, h.pasos, c).toLowerCase() + '.' : 'Hoy todavía no lo tocas.') + '</p>' +
-        '<button type="button" class="boton suave" data-accion="menos"' + (c ? '' : ' disabled') + '>Quitar un toque</button>' +
-        '<button type="button" class="boton suave" data-accion="cero"' + (c ? '' : ' disabled') + '>Dejarlo en ceros</button>' +
-        '<button type="button" class="boton suave" data-accion="editar">Editar círculo</button>',
+      titulo: h.nombre, cuerpo: cuerpo(),
       alClic: function (accion) {
-        hoja.cerrar();
-        if (accion === 'editar') { abrirEditor(h); return; }
-        if (accion === 'menos') M.quitarUno(estado, id); else M.reiniciarCirculo(estado, id);
-        guardarHoy(); refrescarHoy(); efecto(monedaDe(id), 'ondea', 1900);
+        if (accion === 'editar') { hoja.cerrar(); abrirEditor(h); return; }
+        if (accion === 'historia') { hoja.cerrar(); abrirHistoria(id); return; }
+        if (accion === 'mas') M.tocar(estado, id);
+        else if (accion === 'menos') M.quitarUno(estado, id);
+        else M.reiniciarCirculo(estado, id);
+        D.vibrar('ligero');
+        guardarHoy(); refrescarHoy(); repintarHoja(hoja, cuerpo());
       }
     });
   }
@@ -367,10 +451,10 @@
     else if (a === 'empezar') empezar();
     else if (a === 'agregar') abrirAgregar();
     else if (a === 'editar') abrirEditor(M.buscar(estado, id));
-    else if (a === 'subir' || a === 'bajar') mover(id, a === 'subir' ? -1 : 1);
     else if (a === 'mes-antes' || a === 'mes-despues') { cambiarMes(a === 'mes-antes' ? -1 : 1); }
     else if (a === 'dia') abrirDia(b.dataset.dia);
-    else if (a === 'racha') { ui.pestana = 'registro'; pintar(); window.scrollTo(0, 0); }
+    else if (a === 'racha') irA('registro');
+    else if (a === 'historia') abrirHistoria(id);
     else if (a === 'widget') abrirWidget();
     else if (a === 'instalar') abrirInstalar();
     else if (a === 'respaldar') respaldar();
@@ -413,6 +497,11 @@
       promedio: n ? Math.round(suma / n) : null, n: n
     };
   }
+  var HITOS = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 300, 365];
+  function siguienteHito(n) {
+    for (var i = 0; i < HITOS.length; i++) if (HITOS[i] > n) return HITOS[i];
+    return (Math.floor(n / 365) + 1) * 365;
+  }
   function cambiarMes(delta) {
     var f = new Date(ui.mes.y, ui.mes.m + delta, 1);
     ui.mes = { y: f.getFullYear(), m: f.getMonth() };
@@ -427,7 +516,8 @@
 
     // La racha, en grande, con los últimos siete días.
     var ra = r.racha;
-    var pie = ra.encendida ? (ra.dias > 1 ? 'Hoy ya cuenta. Cumple todo mañana para llegar a ' + (ra.dias + 1) + '.' : 'Prendiste tu racha. Cumple todo mañana para que crezca.')
+    var hito = siguienteHito(ra.dias), faltanHito = hito - ra.dias;
+    var pie = ra.encendida ? 'Hoy ya cuenta. ' + (faltanHito === 1 ? 'Mañana llegas a ' + hito + '.' : 'Te faltan ' + faltanHito + ' días para llegar a ' + hito + '.')
       : ra.dias ? 'Cumple todo hoy para llegar a ' + (ra.dias + 1) + '. Si no, vuelve a cero.'
       : 'Cumple todos tus círculos hoy para prender tu racha.';
     html += '<section class="racha-hero' + (ra.encendida ? ' encendida' : ra.dias ? ' viva' : '') + '" aria-label="' + esc(textoRacha(ra)) + '">' +
@@ -493,9 +583,9 @@
       var limite = h.tipo === 'limite';
       var detalle = n ? (limite ? 'Dentro del límite ' : 'Cumplido ') + hecho + ' de ' + plural(n, 'día', 'días') : 'Empezó hoy';
       if (limite) detalle += ' · ' + total7 + ' en 7 días';
-      var fila = '<div class="fila">' + monedaFija(h.emoji, h.color, 'meta', 100, p) + '<div class="texto"><b>' + esc(h.nombre) + '</b>' +
+      var fila = '<button type="button" class="fila" data-accion="historia" data-id="' + esc(h.id) + '">' + monedaFija(h.emoji, h.color, 'meta', 100, p) + '<div class="texto"><b>' + esc(h.nombre) + '</b>' +
         '<div class="barra" style="--c:' + esc(h.color) + '"><i style="width:' + p + '%"></i></div><span>' + esc(detalle) + '</span></div>' +
-        (rc.dias ? fuegoHTML(rc, ' chico') : '<span class="valor">' + p + '%</span>') + '</div>';
+        (rc.dias ? fuegoHTML(rc, ' chico') : '<span class="valor">' + p + '%</span>') + '</button>';
       if (limite) malos += fila; else buenos += fila;
     });
     var periodo = ultimos.length ? (ultimos.length === 1 ? 'el último día' : 'los últimos ' + ultimos.length + ' días') : 'hoy';
@@ -505,18 +595,69 @@
       ' y cuántos llevas en la semana.</p>' + malos + '</section>';
     vista.innerHTML = html;
   }
+  // Un día del registro, con botones para corregirlo si se te olvidó marcar algo.
   function abrirDia(dia) {
-    var items = itemsDe(dia);
-    if (!items) return;
-    var pct = M.puntaje(items), red = M.redondo(items);
-    var filas = items.map(function (it) {
-      var mal = M.excedido(it.t, it.p, it.c);
-      return '<div class="fila">' + monedaFija(it.e, colorDe(it.id), it.t, it.p, it.c) + '<div class="texto"><b>' + esc(it.n) + '</b><span' + (mal ? ' style="color:var(--alerta)"' : '') + '>' +
-        esc(textoCuenta(it.t, it.p, it.c)) + '</span></div></div>';
-    }).join('');
-    abrirHoja({
-      titulo: fmtLargo.format(M.fechaDe(dia)).replace(/^./, function (c) { return c.toUpperCase(); }),
-      cuerpo: '<p>' + (red ? 'Día redondo: cumpliste todo.' : (dia === estado.hoy.dia ? 'Llevas el ' : 'Cumpliste el ') + pct + '% de tu día.') + '</p><div class="lista">' + filas + '</div>'
+    if (!itemsDe(dia)) return;
+    var esHoy = dia === estado.hoy.dia;
+    function cuerpo() {
+      var items = itemsDe(dia), pct = M.puntaje(items);
+      return '<p>' + (M.redondo(items) ? 'Día redondo: cumpliste todo.' : (esHoy ? 'Llevas el ' : 'Cumpliste el ') + pct + '% de tu día.') + '</p><div class="lista">' +
+        items.map(function (it) {
+          var mal = M.excedido(it.t, it.p, it.c);
+          return '<div class="fila">' + monedaFija(it.e, colorDe(it.id), it.t, it.p, it.c) + '<div class="texto"><b>' + esc(it.n) + '</b><span' + (mal ? ' class="mal"' : '') + '>' +
+            esc(textoCuenta(it.t, it.p, it.c)) + '</span></div>' + pasosHTML(it, it.id) + '</div>';
+        }).join('') + '</div><p class="nota">¿Se te olvidó marcar algo? Corrígelo aquí. Tu racha y tus números se ajustan solos.</p>';
+    }
+    var hoja = abrirHoja({
+      titulo: mayuscula(fmtLargo.format(M.fechaDe(dia))), cuerpo: cuerpo(),
+      alClic: function (accion, b) {
+        var id = b.dataset.id, cambio;
+        if (esHoy && dia === estado.hoy.dia) { cambio = accion === 'mas' ? M.tocar(estado, id) : M.quitarUno(estado, id); if (cambio) guardarHoy(); }
+        else { cambio = M.corregirDia(estado, dia, id, accion === 'mas' ? 1 : -1); if (cambio) guardarHistorial(); }
+        if (!cambio) return;
+        D.vibrar('ligero');
+        repintarHoja(hoja, cuerpo());
+        var y = window.scrollY; pintarRegistro(); window.scrollTo(0, y);
+      }
+    });
+  }
+  // La historia de un círculo: doce semanas, un punto por día.
+  function abrirHistoria(id) {
+    var h = M.buscar(estado, id);
+    if (!h) return;
+    var limite = h.tipo === 'limite', hoy = estado.hoy.dia;
+    function de(dia) {
+      var its = itemsDe(dia) || [];
+      for (var i = 0; i < its.length; i++) if (its[i].id === id) return its[i];
+      return null;
+    }
+    var dias = Object.keys(estado.historial).sort().concat([hoy]), mejor = 0, corrida = 0, previo = null, total = 0, n = 0, bien = 0;
+    dias.forEach(function (d) {
+      var it = de(d);
+      if (!it) { corrida = 0; previo = null; return; }
+      n++; total += it.c;
+      if (M.cumplido(it)) { bien++; corrida = previo && M.sumarDias(previo, 1) === d ? corrida + 1 : 1; } else corrida = 0;
+      if (corrida > mejor) mejor = corrida;
+      previo = d;
+    });
+    var ra = M.rachaCirculo(estado.historial, hoy, id, de(hoy));
+    var lunes = M.sumarDias(hoy, -((M.fechaDe(hoy).getDay() + 6) % 7) - 77), puntos = '';
+    for (var k = 0; k < 84; k++) {
+      var dia = M.sumarDias(lunes, k), it = dia > hoy ? null : de(dia);
+      var pasado = it && M.excedido(it.t, it.p, it.c), v = it ? (pasado ? 1 : M.cumplimiento(it.t, it.p, it.c)) : 0;
+      puntos += '<i class="' + (it ? (pasado ? 'mal' : v > 0 ? 'si' : 'cero') : 'sin') + (dia === hoy ? ' hoy' : '') + '" style="--v:' + Math.round(20 + v * 80) + '%"></i>';
+    }
+    var promedio = Math.round(total / n * 10) / 10;
+    function linea(texto, valor) { return '<div class="fila"><div class="texto"><b>' + texto + '</b></div><span class="valor">' + valor + '</span></div>'; }
+    var hoja = abrirHoja({
+      titulo: h.nombre,
+      cuerpo: '<div class="historia-cabeza">' + monedaFija(h.emoji, h.color, h.tipo, h.pasos, M.cuentaEn(estado.hoy.cuentas, id)) + '<div><b>' + (ra.dias ? plural(ra.dias, 'día', 'días') + ' seguidos' : 'Sin racha por ahora') + '</b><span>' + esc(describir(h)) + '</span></div></div>' +
+        '<div class="tarjeta"><div class="puntos" style="--c:' + esc(h.color) + '" role="img" aria-label="Últimas doce semanas: ' + bien + ' de ' + n + ' días ' + (limite ? 'dentro del límite' : 'cumplidos') + '">' + puntos + '</div>' +
+        '<p class="nota">Las últimas 12 semanas. ' + (limite ? 'Rojo: pasaste tu límite.' : 'Más color: más cumplido.') + '</p></div>' +
+        '<div class="lista">' + linea('Mejor racha', plural(mejor, 'día', 'días')) + linea(limite ? 'Días dentro del límite' : 'Días cumplidos', bien + ' de ' + n) +
+        linea('Promedio al día', promedio) + '</div>' +
+        '<button type="button" class="boton suave" style="margin-top:14px" data-accion="editar">Editar círculo</button>',
+      alClic: function (accion) { if (accion === 'editar') { hoja.cerrar(); abrirEditor(h); } }
     });
   }
 
@@ -524,14 +665,13 @@
   function pintarCirculos() {
     var hs = estado.config.habitos;
     var html = '<header class="cabeza"><div><h1>Círculos</h1><p class="resumen">' +
-      (hs.length ? 'Tienes ' + plural(hs.length, 'círculo', 'círculos') + '. El orden de aquí es el del widget.' : 'Aquí eliges qué quieres cumplir cada día.') + '</p></div></header>';
+      (hs.length ? 'Tienes ' + plural(hs.length, 'círculo', 'círculos') + '. Arrástralos para ordenarlos: así salen en el widget.' : 'Aquí eliges qué quieres cumplir cada día.') + '</p></div></header>';
     if (hs.length) {
       html += '<div class="lista">';
       hs.forEach(function (h, i) {
-        html += '<div class="fila"><button type="button" class="fila" style="padding:0;min-height:0;flex:1;min-width:0" data-accion="editar" data-id="' + esc(h.id) + '">' +
+        html += '<div class="fila fila-circulo"><button type="button" class="abrir" data-accion="editar" data-id="' + esc(h.id) + '">' +
           monedaFija(h.emoji, h.color, 'meta', 1, 1) + '<div class="texto"><b>' + esc(h.nombre) + '</b><span>' + esc(describir(h)) + '</span></div></button>' +
-          '<div class="mover"><button type="button" data-accion="subir" data-id="' + esc(h.id) + '" aria-label="Subir ' + esc(h.nombre) + '"' + (i === 0 ? ' disabled' : '') + '>' + I.sube + '</button>' +
-          '<button type="button" data-accion="bajar" data-id="' + esc(h.id) + '" aria-label="Bajar ' + esc(h.nombre) + '"' + (i === hs.length - 1 ? ' disabled' : '') + '>' + I.baja + '</button></div></div>';
+          (hs.length > 1 ? '<button type="button" class="asa" data-id="' + esc(h.id) + '" aria-label="Mover ' + esc(h.nombre) + ', lugar ' + (i + 1) + ' de ' + hs.length + '. Arrastra, o usa las flechas arriba y abajo.">' + I.asa + '</button>' : '') + '</div>';
       });
       html += '</div>';
     }
@@ -540,12 +680,54 @@
       : '<button type="button" class="boton" data-accion="agregar">Agregar círculo</button>') + '</div>';
     vista.innerHTML = html;
   }
-  function mover(id, delta) {
-    var hs = estado.config.habitos, i = hs.indexOf(M.buscar(estado, id)), j = i + delta;
-    if (i < 0 || j < 0 || j >= hs.length) return;
-    var t = hs[i]; hs[i] = hs[j]; hs[j] = t;
-    guardarConfig(); pintarCirculos();
+  function mover(desde, hasta) {
+    var hs = estado.config.habitos;
+    if (desde === hasta || desde < 0 || hasta < 0 || hasta >= hs.length) return false;
+    hs.splice(hasta, 0, hs.splice(desde, 1)[0]);
+    guardarConfig(); D.vibrar('ligero');
+    return true;
   }
+  // Arrastrar un círculo por su asa. Los demás se hacen a un lado y la página se mueve sola en las orillas.
+  vista.addEventListener('pointerdown', function (e) {
+    var asa = e.target.closest('.asa');
+    if (!asa || e.button > 0) return;
+    e.preventDefault();
+    var filas = Array.prototype.slice.call(vista.querySelectorAll('.fila-circulo')), fila = asa.parentNode;
+    var desde = filas.indexOf(fila), hasta = desde, alto = fila.offsetHeight, dedo = e.clientY, inicio = e.clientY + window.scrollY;
+    asa.setPointerCapture(e.pointerId);
+    fila.classList.add('en-mano'); fila.parentNode.classList.add('ordenando');
+    D.vibrar('ligero');
+    function acomodar() {
+      var dy = Math.max(-desde * alto, Math.min((filas.length - 1 - desde) * alto, dedo + window.scrollY - inicio));
+      fila.style.transform = 'translateY(' + dy + 'px)';
+      var nuevo = desde + Math.round(dy / alto);
+      if (nuevo === hasta) return;
+      hasta = nuevo;
+      filas.forEach(function (f, i) {
+        if (f === fila) return;
+        f.style.transform = i > desde && i <= hasta ? 'translateY(' + -alto + 'px)' : i < desde && i >= hasta ? 'translateY(' + alto + 'px)' : '';
+      });
+    }
+    function mueve(ev) { dedo = ev.clientY; acomodar(); }
+    var orilla = setInterval(function () {
+      var paso = dedo < 90 ? -8 : dedo > window.innerHeight - 130 ? 8 : 0;
+      if (paso) { window.scrollBy(0, paso); acomodar(); }
+    }, 16);
+    function suelta(ev) {
+      clearInterval(orilla);
+      asa.removeEventListener('pointermove', mueve); asa.removeEventListener('pointerup', suelta); asa.removeEventListener('pointercancel', suelta);
+      if (ev.type === 'pointerup') mover(desde, hasta);
+      if (ui.pestana === 'circulos') pintarCirculos();
+    }
+    asa.addEventListener('pointermove', mueve); asa.addEventListener('pointerup', suelta); asa.addEventListener('pointercancel', suelta);
+  });
+  vista.addEventListener('keydown', function (e) {
+    var asa = e.target.closest('.asa');
+    if (!asa || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    var i = estado.config.habitos.indexOf(M.buscar(estado, asa.dataset.id)), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+    if (mover(i, j)) { pintarCirculos(); vista.querySelectorAll('.asa')[j].focus(); }
+  });
   function abrirAgregar() {
     function cuerpo() {
       var ya = {};
@@ -711,7 +893,7 @@
   }
   function abrirWidget() {
     var cuerpo;
-    if (D.plataforma === 'ios') cuerpo = '<ol class="pasos-lista"><li>En tu pantalla de inicio, mantén presionado un espacio vacío hasta que los íconos tiemblen.</li><li>Toca <b>Editar</b> arriba a la izquierda y luego <b>Agregar widget</b> (en iOS 17 es el botón <b>+</b>).</li><li>Busca <b>Ideal</b> y desliza hasta el tamaño grande.</li><li>Toca <b>Agregar widget</b> y acomódalo donde quieras.</li></ol><p class="nota" style="margin:10px 0 0">Cada toque en el widget avanza un círculo sin abrir la app. Los círculos salen en el orden de la pestaña Círculos.</p>';
+    if (D.plataforma === 'ios') cuerpo = '<ol class="pasos-lista"><li>En tu pantalla de inicio, mantén presionado un espacio vacío hasta que los íconos tiemblen.</li><li>Toca <b>Editar</b> arriba a la izquierda y luego <b>Agregar widget</b> (en iOS 17 es el botón <b>+</b>).</li><li>Busca <b>Ideal</b> y desliza hasta el tamaño grande.</li><li>Toca <b>Agregar widget</b> y acomódalo donde quieras.</li></ol><p><b>También en la pantalla bloqueada:</b> mantenla presionada, toca <b>Personalizar</b> y agrega Ideal para ver tu avance y tu racha.</p><p class="nota" style="margin:10px 0 0">Cada toque en el widget avanza un círculo sin abrir la app. Los círculos salen en el orden de la pestaña Círculos.</p>';
     else if (D.plataforma === 'android') cuerpo = '<ol class="pasos-lista"><li>En tu pantalla de inicio, mantén presionado un espacio vacío.</li><li>Toca <b>Widgets</b>.</li><li>Busca <b>Ideal</b>, mantén presionado el widget y arrástralo a tu pantalla.</li><li>Estíralo desde las orillas para hacerlo más grande.</li></ol><p class="nota" style="margin:10px 0 0">Cada toque en el widget avanza un círculo sin abrir la app.</p>';
     else cuerpo = '<p>Estás usando la versión web. El iPhone y Android solo dejan poner widgets a las apps instaladas, no a las páginas ancladas a inicio.</p><p>Para tener el widget instala la app de Ideal. Los pasos están en <a href="' + REPO + '#readme" target="_blank" rel="noopener">la página del proyecto</a>.</p><p class="nota" style="margin:0">Tus datos de esta versión web no se pasan solos a la app: guarda un respaldo aquí y restáuralo allá.</p>';
     abrirHoja({ titulo: 'Poner el widget', cuerpo: cuerpo });

@@ -40,9 +40,32 @@ struct IdealWidget: Widget {
     }
 }
 
+/// Para la pantalla bloqueada: el avance del día y la racha.
+struct IdealBloqueoWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "IdealBloqueo", provider: Proveedor()) { entrada in
+            VistaBloqueoWidget(datos: entrada.datos)
+        }
+        .configurationDisplayName("Avance y racha")
+        .description("Cuánto llevas de tu día y tu racha, en la pantalla bloqueada.")
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+private struct VistaBloqueoWidget: View {
+    let datos: DatosWidget
+    @Environment(\.widgetFamily) private var familia
+
+    var body: some View {
+        VistaBloqueo(datos: datos, familia: familia)
+            .containerBackground(for: .widget) { Color.clear }
+    }
+}
+
 @main
 struct IdealWidgetBundle: WidgetBundle {
     var body: some Widget {
         IdealWidget()
+        IdealBloqueoWidget()
     }
 }

@@ -70,6 +70,8 @@ struct DatosWidget {
     private var fotos: [Foto] { Motor.foto(Config(habitos: habitos, horaReinicio: 0), cuentas) }
     var puntaje: Int? { Motor.puntaje(fotos) }
     var redondo: Bool { Motor.redondo(fotos) }
+    /// Cuántos círculos van cumplidos hoy.
+    var cumplidos: Int { fotos.filter { Motor.cumplimiento(tipo: $0.t, pasos: $0.p, c: $0.c) >= 1 }.count }
 
     /// Lo que se ve en la galería de widgets antes de agregarlo.
     static let ejemplo: DatosWidget = {
@@ -97,6 +99,8 @@ struct DatosWidget {
 /// El líquido: un nivel con la superficie ondulada. Sube con animación.
 struct Liquido: Shape {
     var nivel: CGFloat
+    var fase: CGFloat = 0
+    var altura: CGFloat = 0.026
 
     var animatableData: CGFloat {
         get { nivel }
@@ -108,12 +112,12 @@ struct Liquido: Shape {
         let n = min(max(nivel, 0), 1)
         guard n > 0 else { return p }
         let y = r.maxY - r.height * n
-        let ola = n >= 1 ? 0 : r.height * 0.026
+        let ola = n >= 1 ? 0 : r.height * altura
         p.move(to: CGPoint(x: r.minX, y: r.maxY))
         let pasos = 28
         for i in 0...pasos {
             let t = CGFloat(i) / CGFloat(pasos)
-            p.addLine(to: CGPoint(x: r.minX + r.width * t, y: y - ola * sin(t * .pi * 4)))
+            p.addLine(to: CGPoint(x: r.minX + r.width * t, y: y - ola * sin(t * .pi * 4 + fase)))
         }
         p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
         p.closeSubpath()
@@ -141,8 +145,22 @@ struct EmojiView: View {
         }
     }
 
-    static func imagen(_ emoji: String, _ lado: CGFloat) -> UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: lado, height: lado)).image { _ in
+    /// Con "gris" se le quita el color al dibujo (el fueguito apagado).
+    static func imagen(_ emoji: String, _ lado: CGFloat, gris: Bool = false) -> UIImage {
+        let formato = UIGraphicsImageRendererFormat()
+        formato.scale = 3
+        formato.opaque = false
+        let marco = CGRect(x: 0, y: 0, width: lado, height: lado)
+        if gris {
+            let color = imagen(emoji, lado)
+            return UIGraphicsImageRenderer(size: marco.size, format: formato).image { _ in
+                color.draw(in: marco)
+                UIColor.gray.setFill()
+                UIRectFillUsingBlendMode(marco, .saturation)
+                color.draw(in: marco, blendMode: .destinationIn, alpha: 1)
+            }
+        }
+        return UIGraphicsImageRenderer(size: marco.size, format: formato).image { _ in
             let atributos: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: lado * 0.8)]
             let texto = emoji as NSString
             let t = texto.size(withAttributes: atributos)
@@ -166,8 +184,13 @@ struct MonedaView: View {
 
         ZStack {
             Circle().fill(aColor ? Paleta.vacio(esquema) : Color.primary.opacity(0.14))
+            if aColor && v > 0 && v < 1 {
+                // Una segunda ola, más clara y detrás, le da profundidad al líquido.
+                Liquido(nivel: v, fase: .pi * 0.9, altura: 0.042)
+                    .fill(Color(hex: hex).opacity(0.42))
+            }
             Liquido(nivel: v)
-                .fill(LinearGradient(colors: [Color(hex: hex), Color(hex: hex, brillo: aColor ? 0.8 : 1)], startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: [Color(hex: hex), Color(hex: hex, brillo: aColor ? 0.74 : 1)], startPoint: .top, endPoint: .bottom))
                 .widgetAccentable()
                 .animation(.spring(response: 0.55, dampingFraction: 0.66), value: v)
             if aColor {
@@ -238,6 +261,7 @@ struct CabezaView: View {
                 Text("\(p)%")
                     .font(.system(size: 15, weight: .bold, design: .rounded))
                     .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(p)))
                     .foregroundStyle(Paleta.suave(esquema))
             }
             Spacer(minLength: 0)
@@ -266,7 +290,11 @@ struct FuegoView: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            Text("🔥").font(.system(size: 13))
+            if encendida {
+                Text("🔥").font(.system(size: 13))
+            } else {
+                Image(uiImage: EmojiView.imagen("🔥", 17, gris: true)).resizable().frame(width: 17, height: 17)
+            }
             Text("\(dias)")
                 .font(.system(size: 14, weight: .heavy, design: .rounded))
                 .monospacedDigit()
@@ -275,8 +303,6 @@ struct FuegoView: View {
         .padding(.horizontal, 8)
         .frame(height: 24)
         .background(Capsule().fill(encendida ? Color(hex: Self.llama).opacity(esquema == .dark ? 0.2 : 0.15) : Paleta.hundido(esquema).opacity(0.9)))
-        .saturation(encendida ? 1 : 0)
-        .opacity(encendida ? 1 : 0.8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(encendida ? "Racha de \(dias) días, hoy ya cuenta" : "Racha de \(dias) días, cumple todo hoy para seguirla"))
     }

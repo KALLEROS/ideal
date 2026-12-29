@@ -228,6 +228,21 @@ class WidgetIdeal : AppWidgetProvider() {
             if (v > 0f) {
                 val y = t - t * v
                 val ola = if (v >= 1f) 0f else t * 0.026f
+                if (v < 1f) {
+                    // Una segunda ola, más clara y detrás, le da profundidad al líquido.
+                    val fondo = Path()
+                    fondo.moveTo(0f, t)
+                    for (i in 0..28) {
+                        val x = i / 28f
+                        fondo.lineTo(t * x, y - t * 0.042f * sin(x * Math.PI * 4 + Math.PI * 0.9).toFloat())
+                    }
+                    fondo.lineTo(t, t)
+                    fondo.close()
+                    pintura.color = color
+                    pintura.alpha = 107
+                    lienzo.drawPath(fondo, pintura)
+                    pintura.alpha = 255
+                }
                 val camino = Path()
                 camino.moveTo(0f, t)
                 for (i in 0..28) {
@@ -236,7 +251,7 @@ class WidgetIdeal : AppWidgetProvider() {
                 }
                 camino.lineTo(t, t)
                 camino.close()
-                pintura.shader = LinearGradient(0f, y, 0f, t, color, oscurecer(color, 0.8f), Shader.TileMode.CLAMP)
+                pintura.shader = LinearGradient(0f, y, 0f, t, color, oscurecer(color, 0.74f), Shader.TileMode.CLAMP)
                 lienzo.drawPath(camino, pintura)
                 pintura.shader = null
             }

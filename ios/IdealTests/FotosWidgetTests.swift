@@ -63,6 +63,26 @@ final class FotosWidgetTests: XCTestCase {
         try fotografiar("grande-vacio-oscuro", .systemLarge, grande, .dark, DatosWidget(habitos: [], cuentas: [:], hayToques: false))
     }
 
+    /// Las tres formas de la pantalla bloqueada, sobre un fondo oscuro como el que les pone el teléfono.
+    func testFotosDeLaPantallaBloqueada() throws {
+        let carpeta = URL(fileURLWithPath: "/tmp/ideal-fotos", isDirectory: true)
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        let vista = HStack(spacing: 24) {
+            VistaBloqueo(datos: redondo(), familia: .accessoryCircular).frame(width: 72, height: 72)
+            VistaBloqueo(datos: .ejemplo, familia: .accessoryRectangular).frame(width: 160, height: 72)
+            VistaBloqueo(datos: .ejemplo, familia: .accessoryInline).fixedSize()
+        }
+        .padding(28)
+        .foregroundStyle(.white)
+        .tint(.white)
+        .background(Color(hex: "#25303F"))
+        .environment(\.colorScheme, .dark)
+        let foto = ImageRenderer(content: vista)
+        foto.scale = 3
+        let imagen = try XCTUnwrap(foto.uiImage)
+        try XCTUnwrap(imagen.pngData()).write(to: carpeta.appendingPathComponent("bloqueo.png"))
+    }
+
     func testRejilla() {
         XCTAssertEqual(Rejilla.mejor(n: 9, ancho: 332, alto: 316, hueco: 12).columnas, 3)
         XCTAssertEqual(Rejilla.mejor(n: 16, ancho: 332, alto: 316, hueco: 12).columnas, 4)

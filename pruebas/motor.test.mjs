@@ -101,3 +101,15 @@ test('rachaCirculo: cuenta solo los días en que ese círculo se cumplió', () =
   assert.deepEqual(Motor.rachaCirculo(historial, '2026-11-12', 'cama', F('cama', 1, 0)), { dias: 0, encendida: false });
   assert.deepEqual(Motor.rachaCirculo(historial, '2026-11-12', 'nuevo', null), { dias: 0, encendida: false });
 });
+
+test('corregirDia cambia un día pasado, sin salirse de la meta, y puede revivir la racha', () => {
+  const F = (id, p, c, t) => ({ id, e: 'x', n: id, p, c, t: t || 'meta' });
+  const e = { historial: { '2026-11-11': { h: [F('cama', 1, 0), F('cigarro', 2, 3, 'limite')] } } };
+  assert.equal(Motor.corregirDia(e, '2026-11-11', 'cama', 1), true);
+  assert.equal(Motor.corregirDia(e, '2026-11-11', 'cama', 1), false);
+  assert.equal(Motor.racha(e.historial, '2026-11-12', []).dias, 0);
+  assert.equal(Motor.corregirDia(e, '2026-11-11', 'cigarro', -1), true);
+  assert.equal(Motor.racha(e.historial, '2026-11-12', []).dias, 1);
+  assert.equal(Motor.corregirDia(e, '2026-11-11', 'nadie', 1), false);
+  assert.equal(Motor.corregirDia(e, '2026-11-01', 'cama', 1), false);
+});
